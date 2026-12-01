@@ -17,6 +17,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace alpakaTune::example::matmul
@@ -226,6 +227,7 @@ namespace alpakaTune::example::matmul
 
         if(options.selfTest)
         {
+            // GCC 12 evaluates std::same_as wrongly in these nested generic lambdas; std::is_same_v is reliable.
             auto verifyWinner = [](auto selected)
             {
                 using Expected = decltype(selected);
@@ -238,7 +240,7 @@ namespace alpakaTune::example::matmul
                        shape,
                        [&](auto found)
                        {
-                           if constexpr(!std::same_as<decltype(found), Expected>)
+                           if constexpr(!std::is_same_v<decltype(found), Expected>)
                                throw std::runtime_error{
                                    "Wrong winner for " + std::to_string(shape.m) + "x" + std::to_string(shape.n) + "x"
                                    + std::to_string(shape.k)};
@@ -259,7 +261,7 @@ namespace alpakaTune::example::matmul
                        Expected::shape,
                        [&](auto actual)
                        {
-                           if constexpr(!std::same_as<decltype(actual), Expected>)
+                           if constexpr(!std::is_same_v<decltype(actual), Expected>)
                                throw std::runtime_error{"Wrong CPU winner type"};
                            ++matches;
                        },
