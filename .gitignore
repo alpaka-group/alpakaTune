@@ -70,3 +70,6 @@ CMakeUserPresets.json
 # python environment for sphinx doc
 # is generated, if the user follows it official documentation
 alpaka-doc-env
+# Written by the scripts in ci/
+/.ci-venv/
+/coverage/

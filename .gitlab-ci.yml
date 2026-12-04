@@ -1,0 +1,65 @@
+# Copyright 2026 Tim Hanel
+# SPDX-License-Identifier: MPL-2.0
+#
+# Pipeline for a GitLab runner with the Docker executor. It calls the same scripts as .github/workflows/ci.yml and
+# builds the same matrix; see ci/README.md.
+
+stages:
+  - check
+  - generate
+  - build
+
+default:
+  image: ubuntu:24.04
+  interruptible: true
+
+variables:
+  # Arguments for ci/matrix.py, for example: --tag docker --filter ^(gcc|clang)-
+  ATCI_MATRIX_ARGUMENTS: ""
+
+pre-commit:
+  stage: check
+  script:
+    - ci/lint.sh
+
+docs:
+  stage: check
+  script:
+    - ci/docs.sh
+
+benchmark-scripts:
+  stage: check
+  script:
+    - ci/benchmarks.sh
+
+coverage:
+  stage: check
+  script:
+    - ci/coverage.sh
+  coverage: '/^TOTAL\s+\d+\s+\d+\s+(\d+)%/'
+  artifacts:
+    paths:
+      - coverage
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/coverage.xml
+
+# Write the build matrix as a child pipeline.
+generate:
+  stage: generate
+  image: python:3.13-alpine
+  script:
+    - python3 ci/matrix.py list ${ATCI_MATRIX_ARGUMENTS}
+    - python3 ci/matrix.py gitlab ${ATCI_MATRIX_ARGUMENTS} > matrix.yml
+  artifacts:
+    paths:
+      - matrix.yml
+
+matrix:
+  stage: build
+  trigger:
+    include:
+      - artifact: matrix.yml
+        job: generate
+    strategy: depend

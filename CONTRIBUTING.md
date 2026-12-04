@@ -31,6 +31,8 @@ The alpaka backends of a build are selected with alpaka's own options, for examp
 integration compiles the CUDA and HIP backends without executing them, so a change that affects device code needs
 a run on real hardware.
 
+The CI jobs are the scripts in [ci/](ci/README.md); the same scripts run a job locally in a container.
+
 ## What a change needs
 
 - A test for every change in behaviour. A fixed defect gets a case in `tests/regressions.cpp`.

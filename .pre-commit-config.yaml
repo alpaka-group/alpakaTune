@@ -31,6 +31,11 @@ repos:
       exclude_types: [rst]
     - id: forbid-crlf
     - id: remove-crlf
+- repo: https://github.com/shellcheck-py/shellcheck-py
+  rev: v0.10.0.1
+  hooks:
+    - id: shellcheck
+      args: [-x]
 - repo: https://github.com/BlankSpruce/gersemi
   rev: 0.22.1
   hooks:

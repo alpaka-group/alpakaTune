@@ -9,84 +9,46 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+# The runners reach the Ubuntu mirror of their own cloud more reliably than archive.ubuntu.com.
 env:
-  alpaka_cmake_flags: "-DalpakaTune_BUILD_TESTING=ON -DalpakaTune_BUILD_EXAMPLES=ON -DalpakaTune_HEADER_CHECKS=ON -Dalpaka_LOG=dynamic -Dalpaka_FAST_MATH=OFF"
+  ATCI_APT_MIRROR: http://azure.archive.ubuntu.com/ubuntu
 
+# Every job calls a script in ci/, and ci/matrix.py defines the build matrix; see ci/README.md. Only checkout,
+# container selection and artifact handling are specific to GitHub Actions.
 jobs:
   pre-commit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      # The branch guard is for local commits; a push to dev runs this job on the dev branch itself.
-      - env:
-          SKIP: no-commit-to-branch
-        run: |
-          apt update && apt install -y python3 python3-pip
-          pip install pre-commit==4.3.0
-          pre-commit install
-          pre-commit run --all-files --show-diff-on-failure
+      - name: Run the pre-commit hooks
+        run: ci/lint.sh
 
   docs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install documentation dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y doxygen
-          python3 -m pip install -r docs/requirements.txt
       - name: Build documentation without warnings
-        run: |
-          doxygen docs/Doxyfile
-          python3 -m sphinx -W --keep-going -d docs/_build/doctrees -b html docs/source docs/_build/html
-          python3 -m sphinx -W --keep-going -d docs/_build/doctrees -b singlehtml docs/source docs/_build/singlehtml
-          python3 -m sphinx -W --keep-going -d docs/_build/doctrees -b epub docs/source docs/_build/epub
+        run: ci/docs.sh
 
   benchmark-scripts:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install benchmark dependencies
-        run: python3 -m pip install -r benchmarks/requirements.txt pytest
       - name: Test benchmark runner and visualizer
-        run: python3 -m pytest benchmarks
+        run: ci/benchmarks.sh
 
   coverage:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Install dependencies
+      - name: Build, test and report line coverage of the public headers
+        run: ci/coverage.sh
+      - name: Publish the summary
         run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++ gcovr
-      # Serial executor only: instrumented OpenMP kernels are too slow for the test timeouts.
-      - name: Configure with coverage instrumentation
-        run: |
-          cmake -S . -B build -G Ninja \
-                -DCMAKE_BUILD_TYPE=Debug \
-                -DCMAKE_CXX_FLAGS="--coverage -Og" \
-                -DalpakaTune_BUILD_TESTING=ON -Dalpaka_DEP_OMP=OFF
-      - name: Build
-        run: cmake --build build --parallel 2
-      - name: Run tests
-        run: ctest --test-dir build --output-on-failure
-      - name: Report line coverage of the public headers
-        run: |
-          mkdir -p coverage
-          gcovr --root . --filter include/alpakaTune/ \
-                --txt coverage/summary.txt --html-details coverage/index.html --xml coverage/coverage.xml build/tests
           {
             echo '```'
             cat coverage/summary.txt
@@ -98,232 +60,59 @@ jobs:
           name: coverage
           path: coverage
 
+  matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.generate.outputs.jobs }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Generate the build matrix
+        id: generate
+        run: |
+          ci/matrix.py list
+          echo "jobs=$(ci/matrix.py github)" >> "$GITHUB_OUTPUT"
+
   ci:
-    # Default runner for non-CUDA/HIP tests; overridden for CUDA/HIP
+    name: ci (${{ matrix.job.name }})
+    needs: matrix
     runs-on: ubuntu-latest
 
     strategy:
       matrix:
-        config:
-          - { compiler: gcc, version: "12", cuda: "no", hip: "no", container: "ubuntu:24.04" }
-          - { compiler: gcc, version: "13", cuda: "no", hip: "no", container: "ubuntu:24.04" }
-          # Optional metrics integration; PAPI-free timing and counter-enabled builds.
-          - { compiler: gcc, version: "13", cuda: "no", hip: "no", container: "ubuntu:24.04", metrics: "on", papi: "off" }
-          - { compiler: gcc, version: "13", cuda: "no", hip: "no", container: "ubuntu:24.04", metrics: "on", papi: "on" }
-          # saved histories and the JSON dependency compiled out
-          - { compiler: gcc, version: "13", cuda: "no", hip: "no", container: "ubuntu:24.04", persistence: "off" }
-          # tbb backend on
-          - { compiler: gcc, version: "13", cuda: "no", hip: "no", container: "ubuntu:24.04", tbb: "on" }
-          # also install the build and consume it through find_package(alpakaTune)
-          - { compiler: gcc, version: "14", cuda: "no", hip: "no", container: "ubuntu:24.04", install: "on" }
-          - { compiler: gcc, version: "15", cuda: "no", hip: "no", container: "gcc:15.1.0" }
-          - { compiler: clang, version: "17", cuda: "no", hip: "no", container: "ubuntu:24.04" }
-          - { compiler: clang, version: "18", cuda: "no", hip: "no", container: "ubuntu:24.04" }
-          - { compiler: clang, version: "19", cuda: "no", hip: "no", container: "ubuntu:24.04" }
-          - { compiler: clang, version: "20", cuda: "no", hip: "no", container: "ubuntu:24.04", install: "on" }
-          - { compiler: clang, version: "21", cuda: "no", hip: "no", container: "ubuntu:24.04" }
-          - { compiler: clang, version: "21", cuda: "no", hip: "no", container: "ubuntu:24.04", tbb: "on" }
-          # clang-tidy naming checks on public headers, tests and examples (see .clang-tidy);
-          # metrics are enabled so that the optional metrics headers are checked as well
-          - { compiler: clang, version: "21", cuda: "no", hip: "no", container: "ubuntu:24.04", clang_tidy: "on", metrics: "on", papi: "off" }
-          - { compiler: nvcc, version: "", cuda: "12.5", hip: "no", container: "nvidia/cuda:12.5.1-devel-ubuntu24.04" }
-          - { compiler: nvcc, version: "", cuda: "12.6", hip: "no", container: "nvidia/cuda:12.6.3-devel-ubuntu24.04" }
-          - { compiler: nvcc, version: "", cuda: "12.8", hip: "no", container: "nvidia/cuda:12.8.1-devel-ubuntu24.04" }
-          - { compiler: nvcc, version: "", cuda: "12.9", hip: "no", container: "nvidia/cuda:12.9.1-devel-ubuntu24.04" }
-          - { compiler: nvcc, version: "", cuda: "13.0", hip: "no", container: "nvidia/cuda:13.0.0-devel-ubuntu24.04" }
-          - { compiler: clang, version: "18", cuda: "no", hip: "6.2.4", container: "rocm/dev-ubuntu-24.04:6.2.4" }
-          - { compiler: clang, version: "18", cuda: "no", hip: "6.3.4", container: "rocm/dev-ubuntu-24.04:6.3.4" }
-          - { compiler: clang, version: "19", cuda: "no", hip: "6.4.2", container: "rocm/dev-ubuntu-24.04:6.4.2" }
-          - { compiler: clang, version: "20", cuda: "no", hip: "7.0", container: "rocm/dev-ubuntu-24.04:7.0" }
-          - { compiler: clang, version: "20", cuda: "no", hip: "7.1", container: "rocm/dev-ubuntu-24.04:7.1" }
-          - { compiler: icpx, version: "2025.1", cuda: "no", hip: "no", container: "intel/oneapi-hpckit:2025.1.3-0-devel-ubuntu24.04" }
-          - { compiler: icpx, version: "2025.2", cuda: "no", hip: "no", container: "intel/oneapi-hpckit:2025.2.2-0-devel-ubuntu24.04" }
-          - { compiler: icpx, version: "2025.3", cuda: "no", hip: "no", container: "intel/oneapi-hpckit:2025.3.0-0-devel-ubuntu24.04" }
-          # Use/validate oneAPI-provided oneTBB package with the latest icpx toolchain
-          - { compiler: icpx, version: "2025.3", cuda: "no", hip: "no", container: "intel/oneapi-hpckit:2025.3.0-0-devel-ubuntu24.04", tbb: "on" }
-          - { compiler: clang, version: "21", cuda: "no", hip: "no", container: "ubuntu:24.04", sanitizer: "asan" }
-          - { compiler: clang, version: "21", cuda: "no", hip: "no", container: "ubuntu:24.04", sanitizer: "tsan" }
-          - { compiler: clang, version: "21", cuda: "no", hip: "no", container: "ubuntu:24.04", sanitizer: "lsan" }
-          - { compiler: clang, version: "21", cuda: "no", hip: "no", container: "ubuntu:24.04", sanitizer: "ubsan" }
-          - { compiler: gcc, version: "15", cuda: "no", hip: "no", container: "gcc:15.1.0", sanitizer: "asan" }
-          - { compiler: gcc, version: "15", cuda: "no", hip: "no", container: "gcc:15.1.0", sanitizer: "tsan" }
-          - { compiler: gcc, version: "15", cuda: "no", hip: "no", container: "gcc:15.1.0", sanitizer: "lsan" }
-          - { compiler: gcc, version: "15", cuda: "no", hip: "no", container: "gcc:15.1.0", sanitizer: "ubsan" }
+        job: ${{ fromJSON(needs.matrix.outputs.jobs) }}
       fail-fast: false
 
-    # Specify the container to use based on the matrix configuration
     container:
-      image: ${{ matrix.config.container }}
-      # TSan needs the host-wide mmap randomization setting below. Docker's
-      # default read-only /proc/sys prevents changing it inside a job container.
-      options: ${{ matrix.config.sanitizer == 'tsan' && '--privileged' || '' }}
+      image: ${{ matrix.job.image }}
+      # ThreadSanitizer jobs change a host-wide kernel setting, which Docker's read-only /proc/sys prevents in an
+      # unprivileged container.
+      options: ${{ matrix.job.options }}
+
+    env: ${{ matrix.job.env }}
 
     steps:
-      # Ensure git is available before checkout -> if not the checkout (parent repo) will be performed using the github REST API
-      # which leads to subsequent failures for the submodules initialization/checkout
-      - name: Install git (if missing)
-        run: |
-          if ! command -v git >/dev/null 2>&1; then
-            apt-get update
-            apt-get install -y git
-          fi
-      # Checkout the repository
+      # Images without git get the sources through the GitHub REST API; the build needs no repository.
       - name: Checkout code
         uses: actions/checkout@v4
-      # Install base dependencies
-      - name: Install base dependencies
-        run: |
-          apt-get update
-          apt-get install -y cmake build-essential ninja-build git python3
-          export "SANITIZERS_DIR=$(pwd)/sanitizers"
-          echo "ASAN_OPTIONS=suppressions=${SANITIZERS_DIR}/asan_suppressions.txt" >> $GITHUB_ENV
-          echo "TSAN_OPTIONS=suppressions=${SANITIZERS_DIR}/tsan_suppressions.txt,ignore_noninstrumented_modules=1" >> $GITHUB_ENV
-          echo "LSAN_OPTIONS=suppressions=${SANITIZERS_DIR}/lsan_suppressions.txt" >> $GITHUB_ENV
-          echo "UBSAN_OPTIONS=suppressions=${SANITIZERS_DIR}/ubsan_suppressions.txt" >> $GITHUB_ENV
+      - name: Install the toolchain
+        run: ci/install.sh
+      - name: Configure and build
+        run: ci/build.sh
+      - name: Run tests
+        run: ci/run.sh
 
-      - name: Install PAPI build tools
-        if: matrix.config.metrics == 'on' && matrix.config.papi == 'on'
+  # One check that stands for the whole matrix, so that branch protection does not have to list every job.
+  ci-result:
+    name: ci-result
+    runs-on: ubuntu-24.04
+    needs: [ci]
+    # Not always(): a cancelled run would then wait for a runner only to report the cancellation.
+    if: ${{ !cancelled() }}
+    steps:
+      - name: Check the matrix result
         run: |
-          apt-get update
-          apt-get install -y autoconf automake libtool pkg-config
-
-      - name: Install oneTBB
-        if: matrix.config.tbb == 'on' && matrix.config.compiler != 'icpx'
-        run: |
-          # GCC/Clang jobs use the distro-provided oneTBB development package to satisfy find_package(TBB)
-          apt-get update
-          apt-get install -y libtbb-dev
-
-      # Install GCC if specified
-      - name: Install GCC
-        if: matrix.config.compiler == 'gcc'
-        run: |
-          apt-get update
-          if [ $(gcc --version | awk '{print($3)}' | head -n 1 | cut -d"." -f1) -ne ${{matrix.config.version}} ] ; then
-            # install gcc only if not already available
-            if [ $(which gcc-${{ matrix.config.version }}) ] ; then
-              # if gcc is pre installed gcc can not be called with the version number as postfix
-              apt-get install -y gcc-${{ matrix.config.version }} g++-${{ matrix.config.version }}
-              update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-${{ matrix.config.version }} 100 \
-                              --slave /usr/bin/g++ g++ /usr/bin/g++-${{ matrix.config.version }}
-            fi
+          if [ "${{ needs.ci.result }}" != "success" ]; then
+            echo "The build matrix did not pass: ${{ needs.ci.result }}"
+            exit 1
           fi
-
-      # Install Clang if specified
-      - name: Install Clang
-        if: matrix.config.compiler == 'clang' && matrix.config.hip == 'no'
-        run: |
-          apt update
-          apt install -y software-properties-common wget gnupg2
-          wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key | apt-key add -
-          case ${{ matrix.config.version }} in
-            20)
-                add-apt-repository -y "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-20 main"
-                ;;
-            21)
-                add-apt-repository -y "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-21 main"
-                ;;
-          esac
-          apt-get update
-          apt-get install -y clang-${{ matrix.config.version }}
-          update-alternatives --install /usr/bin/clang clang /usr/bin/clang-${{ matrix.config.version }} 100 \
-                              --slave /usr/bin/clang++ clang++ /usr/bin/clang++-${{ matrix.config.version }}
-          apt install -y libomp-${{ matrix.config.version }}-dev
-
-      - name: Install clang-tidy
-        if: matrix.config.clang_tidy == 'on'
-        run: |
-          apt-get update
-          apt-get install -y clang-tidy-${{ matrix.config.version }}
-
-      # ROCm
-      - name: Install ROCm
-        if: matrix.config.hip != 'no'
-        run: |
-          apt-get update
-          apt-get install -y hiprand-dev rocrand-dev
-
-          export ROCM_PATH=/opt/rocm
-          export CMAKE_PREFIX_PATH=$ROCM_PATH:$CMAKE_PREFIX_PATH
-          export HIP_PLATFORM="amd"
-          export HIP_DEVICE_LIB_PATH=${ROCM_PATH}/amdgcn/bitcode
-          export HSA_PATH=$ROCM_PATH
-          export PATH=${ROCM_PATH}/bin:$PATH
-          export PATH=${ROCM_PATH}/llvm/bin:$PATH
-
-          # Export variables to make them globally visible
-          echo "ROCM_PATH=${ROCM_PATH}" >> $GITHUB_ENV
-          echo "CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}" >> $GITHUB_ENV
-          echo "HIP_PLATFORM=${HIP_PLATFORM}" >> $GITHUB_ENV
-          echo "HSA_PATH=${HSA_PATH}" >> $GITHUB_ENV
-          echo "PATH=${PATH}" >> $GITHUB_ENV
-
-          which clang++
-          clang++ --version
-          hipconfig --platform
-          hipconfig -v
-
-      # intel oneAPI ipcx
-      - name: Install oneAPI
-        if: matrix.config.compiler == 'icpx'
-        run: |
-          echo "test is adding -DCMAKE_CXX_FLAGS='-fsycl -fsycl-targets=spir64_x86_64' to speedup execution"
-          # for TBB there is nothing to do because TBB is configured in the container correctly
-
-      # Configure CMake with the selected compiler and options
-      - name: Configure CMake
-        run: |
-          mkdir build && cd build
-          if [ "${{ matrix.config.compiler }}" = "gcc" ]; then
-            if [ $(which gcc-${{ matrix.config.version }}) ] ; then
-              export CC=gcc-${{ matrix.config.version }}
-              export CXX=g++-${{ matrix.config.version }}
-            else
-              # if gcc is pre installed gcc can not be called with the version number as postfix
-              export CC=gcc
-              export CXX=g++
-            fi
-          elif [ "${{ matrix.config.compiler }}" = "clang" ]; then
-            export CC=clang
-            export CXX=clang++
-          fi
-          if [ "${{ matrix.config.sanitizer}}" = 'tsan' ]; then
-            # required to to avoid compile error: 'FATAL: ThreadSanitizer: unexpected memory mapping'
-            # see: https://stackoverflow.com/questions/77850769/fatal-threadsanitizer-unexpected-memory-mapping-when-running-on-linux-kernels
-            sysctl vm.mmap_rnd_bits=28
-          fi
-
-          cmake -G Ninja \
-                -DCMAKE_BUILD_TYPE=Release \
-                ${alpaka_cmake_flags} -Dalpaka_DEP_OMP=ON \
-                ${{ matrix.config.compiler == 'icpx' && '-DCMAKE_CXX_COMPILER=icpx -DCMAKE_CXX_FLAGS="-fsycl -fsycl-targets=spir64_x86_64" -Dalpaka_DEP_ONEAPI=ON -Dalpaka_ONEAPI_IntelGpu=OFF -Dalpaka_EXEC_CpuSerial=OFF -Dalpaka_DEP_OMP=OFF' || '' }} \
-                ${{ matrix.config.cuda != 'no' && '-Dalpaka_DEP_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75' || '' }} \
-                ${{ matrix.config.hip != 'no' && '-DCMAKE_CXX_COMPILER=clang++ -Dalpaka_DEP_HIP=ON -Dalpaka_DEP_OMP=OFF \
-                   -DCMAKE_HIP_ARCHITECTURES=gfx906 -DAMDGPU_TARGETS=gfx906' || '' }} \
-                ${{ matrix.config.tbb == 'on' && '-Dalpaka_DEP_TBB=ON' || '' }} \
-                ${{ matrix.config.metrics == 'on' && '-DalpakaTune_DEP_METRICS=ON' || '' }} \
-                ${{ matrix.config.clang_tidy == 'on' && '-DalpakaTune_CLANG_TIDY=ON' || '' }} \
-                ${{ matrix.config.install == 'on' && '-DalpakaTune_INSTALL_TEST=ON' || '' }} \
-                ${{ matrix.config.persistence == 'off' && '-DalpakaTune_ENABLE_PERSISTENCE=OFF' || '' }} \
-                ${{ matrix.config.papi == 'off' && '-DalpakaMetrics_DEP_PAPI=OFF' || '' }} \
-                ${{ matrix.config.papi == 'on' && '-DalpakaMetrics_DEP_PAPI=ON' || '' }} \
-                ${{ matrix.config.sanitizer == 'asan' && '-Dalpaka_ASAN=ON' || '' }} \
-                ${{ matrix.config.sanitizer == 'tsan' && '-Dalpaka_TSAN=ON' || '' }} \
-                ${{ matrix.config.sanitizer == 'lsan' && '-Dalpaka_LSAN=ON' || '' }} \
-                ${{ matrix.config.sanitizer == 'ubsan' && '-Dalpaka_UBSAN=ON' || '' }} ..
-
-      # Build the project
-      - name: Build
-        run: |
-          cd build
-          pwd
-          # A compile-time example catalog can use several GiB on its own.
-          # Serialize compilation to fit hosted runners, including sanitizers.
-          cmake --build . --parallel 1
-
-      # Run tests (assuming your project has tests)
-      - name: Run Tests
-        if: matrix.config.cuda == 'no' && matrix.config.hip == 'no'
-        run: |
-          cd build
-          ctest --output-on-failure
