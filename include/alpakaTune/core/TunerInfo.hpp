@@ -29,6 +29,8 @@ namespace alpakaTune
             bool invalidationConsumed{};
             std::shared_ptr<std::uint64_t> generation;
         };
+
+        class CandidateLedger;
     } // namespace detail
 
     /**
@@ -67,8 +69,7 @@ namespace alpakaTune
         }
 
     private:
-        template<typename T_TunablesType, typename T_Device, typename T_MetricPolicy>
-        friend class Tuner;
+        friend class detail::CandidateLedger;
 
         explicit ConfigurationValidity(std::shared_ptr<detail::ConfigurationValidityState> state)
             : m_state(std::move(state))

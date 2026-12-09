@@ -3,7 +3,9 @@
 
 #pragma once
 
-#include <alpakaTune/core/Tuner.hpp>
+#include <alpaka/alpaka.hpp>
+
+#include <alpakaTune/core/tuner/LaunchNames.hpp>
 #include <alpakaTune/tunable/Tunables.hpp>
 
 #include <algorithm>
