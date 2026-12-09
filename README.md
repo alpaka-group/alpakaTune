@@ -3,7 +3,7 @@
 alpakaTune is a header-only C++20 library for tuning alpaka kernels.
 It measures candidate launch shapes and kernel parameters, then uses those
 measurements to choose configurations for later launches.
-The [documentation](https://alpaka3-tuner.readthedocs.io/en/latest/) explains setup,
+The [documentation](https://alpakatune.readthedocs.io/en/latest/) explains setup,
 configuration, and the tuning workflows.
 
 This complete example runs on every available device for each enabled executor.
@@ -80,11 +80,11 @@ for the mapping.
 
 `makeTuner(tunables, device)` loads the process-default YAML configuration.
 Set `ALPAKA_TUNE_CONFIG` to choose another file; see
-[configuration](https://alpaka3-tuner.readthedocs.io/en/latest/configuration.html).
+[configuration](https://alpakatune.readthedocs.io/en/latest/configuration.html).
 
-Follow the [setup and run instructions](https://alpaka3-tuner.readthedocs.io/en/latest/getting_started.html#run-the-readme-example)
+Follow the [setup and run instructions](https://alpakatune.readthedocs.io/en/latest/getting_started.html#run-the-readme-example)
 for this example. A dedicated test builds and runs this exact snippet.
-The [documentation](https://alpaka3-tuner.readthedocs.io/en/latest/)
+The [documentation](https://alpakatune.readthedocs.io/en/latest/)
 covers launch tuning, saved history, and custom objectives;
 [examples](example/README.md) show larger applications.
 
@@ -119,7 +119,7 @@ alpaka_finalize(my_app)
 ```
 
 `find_package(alpakaTune CONFIG REQUIRED)` works the same way with an installed package; see
-[getting started](https://alpaka3-tuner.readthedocs.io/en/latest/getting_started.html).
+[getting started](https://alpakatune.readthedocs.io/en/latest/getting_started.html).
 
 ## Contributing and support
 
@@ -128,7 +128,8 @@ Report bugs and ask questions in the [issue tracker](https://github.com/alpaka-g
 
 alpakaTune is at version 0.1.0: the interface may still change between minor versions, and
 [CHANGELOG.md](CHANGELOG.md) lists every such change. The counter-based metrics of the optional alpakaMetrics
-integration are experimental.
+integration are experimental; alpakaMetrics comes from a personal repository of the author, see
+[experimental metrics](https://alpakatune.readthedocs.io/en/latest/experimental_metrics.html).
 
 ## License
 
