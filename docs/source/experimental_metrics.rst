@@ -27,6 +27,12 @@ which only fetches alpaka itself when no ``alpaka::alpaka`` target exists, so
 both libraries and all consumers share the tuner's ``alpaka::alpaka`` target.
 With metrics disabled, metrics and PAPI are not fetched or discovered.
 
+.. note::
+
+   alpakaMetrics is not a project of the alpaka group. It is developed in a
+   personal repository of the alpakaTune author, and alpakaTune pins one
+   revision of it. Its interface may change without a release.
+
 An existing build directory can be switched without removing its cache:
 
 .. code-block:: sh
