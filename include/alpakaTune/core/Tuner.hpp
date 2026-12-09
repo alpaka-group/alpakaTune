@@ -465,6 +465,16 @@ namespace alpakaTune
             }
         }
 
+        /** Constructs tuners for makeTuner(), whose constructor is private. */
+        struct TunerFactory
+        {
+            template<typename T_Tuner, typename... T_Arguments>
+            [[nodiscard]] static auto make(T_Arguments&&... arguments) -> T_Tuner
+            {
+                return T_Tuner{std::forward<T_Arguments>(arguments)...};
+            }
+        };
+
     } // namespace detail
 
     namespace plugin
@@ -529,11 +539,10 @@ namespace alpakaTune
         using Device = typename T_Context::DeviceType;
         static constexpr bool deviceBound = T_Context::hasDevice;
 
-        /** @brief Construct a tuner from a validated policy and identity components.
-         *
-         * Prefer makeTuner(); this constructor is public to preserve the aggregate
-         * factory's concrete return type.
-         */
+    private:
+        friend struct detail::TunerFactory;
+
+        /** @brief Construct a tuner from a validated policy and identity components; see makeTuner(). */
         Tuner(
             TunerConfig defaults,
             std::shared_ptr<detail::HistoryStore> history,
@@ -563,6 +572,7 @@ namespace alpakaTune
             initialiseDimensions();
         }
 
+    public:
         /** @brief Revise future work without reopening completed exploration. */
         void setRemainingLaunches(std::uint64_t launches)
         {
@@ -800,26 +810,12 @@ namespace alpakaTune
             return result;
         }
 
-        /** @brief Current robust statistics for one Cartesian candidate. */
-        [[nodiscard]] auto candidateRuntimeStatistics(std::size_t candidate) const -> detail::RuntimeStatistics
-        {
-            if(m_histories.empty())
-                throw std::logic_error{"The tuner has not launched a candidate yet."};
-            return m_histories.at(candidate).statistics();
-        }
-
         /** @brief Retained rolling timing window for one Cartesian candidate. */
         [[nodiscard]] auto candidateRuntimeSamples(std::size_t candidate) const -> std::span<double const>
         {
             if(m_histories.empty())
                 throw std::logic_error{"The tuner has not launched a candidate yet."};
             return m_histories.at(candidate).samples();
-        }
-
-        /** @brief Current robust statistics for one candidate's tuning metric. */
-        [[nodiscard]] auto candidateMetricStatistics(std::size_t candidate) const -> detail::RuntimeStatistics
-        {
-            return candidateRuntimeStatistics(candidate);
         }
 
         /** @brief Retained rolling metric values for one Cartesian candidate. */
@@ -5189,14 +5185,14 @@ namespace alpakaTune
             config.completeHistory.file,
             config.completeHistory.read,
             config.completeHistory.write);
-        return Tuner<T_TunablesType, ALPAKA_TYPEOF(context), MetricPolicy>{
+        return detail::TunerFactory::make<Tuner<T_TunablesType, ALPAKA_TYPEOF(context), MetricPolicy>>(
             std::move(config),
             std::move(history),
             std::move(completeHistory),
             std::move(tunables),
             std::move(context),
             std::move(metricName),
-            std::move(metricPolicy)};
+            std::move(metricPolicy));
     }
 
     /** @brief Construct a tuner using the process default YAML configuration.
