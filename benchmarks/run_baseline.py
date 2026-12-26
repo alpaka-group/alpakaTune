@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+#
+# Copyright 2026 Tim Hanel
+# SPDX-License-Identifier: MPL-2.0
+#
+
 """Run the unmodified alpaka examples as an instrumentation-free baseline."""
 
 from __future__ import annotations

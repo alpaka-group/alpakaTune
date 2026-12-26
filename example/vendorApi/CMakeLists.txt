@@ -1,3 +1,8 @@
+#
+# Copyright 2026 René Widera
+# SPDX-License-Identifier: ISC
+#
+
 if(CMAKE_CUDA_COMPILER)
     find_package(CUDAToolkit)
 endif()

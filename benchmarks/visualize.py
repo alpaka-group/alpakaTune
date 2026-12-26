@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+#
+# Copyright 2026 Tim Hanel
+# SPDX-License-Identifier: MPL-2.0
+#
+
 """Plot measured candidate runtimes from a benchmark result tree."""
 
 from __future__ import annotations

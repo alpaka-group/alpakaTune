@@ -1,3 +1,8 @@
+#
+# Copyright 2025 Mehmet Yusufoglu, René Widera
+# SPDX-License-Identifier: ISC
+#
+
 find_package(PNGwriter 0.7.0 CONFIG)
 
 alpakatune_add_example(grayScale src/grayScale.cpp)

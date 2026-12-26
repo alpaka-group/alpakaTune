@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+#
+# Copyright 2026 Tim Hanel
+# SPDX-License-Identifier: MPL-2.0
+#
+
 """Run every tuned alpaka example with every tuning strategy."""
 
 from __future__ import annotations

@@ -1,3 +1,8 @@
+#
+# Copyright 2023 Benjamin Worpitz, Jan Stephan
+# SPDX-License-Identifier: ISC
+#
+
 foreach(
     source
     src/00_enumerate.cpp

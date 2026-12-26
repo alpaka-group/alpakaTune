@@ -1,3 +1,8 @@
+#
+# Copyright 2025 René Widera
+# SPDX-License-Identifier: ISC
+#
+
 alpakatune_add_example(alpaka-ls src/ls.cpp)
 target_link_libraries(alpakaTune_alpaka-ls PRIVATE ${CMAKE_DL_LIBS})
 

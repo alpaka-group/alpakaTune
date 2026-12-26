@@ -1,3 +1,8 @@
+#
+# Copyright 2025 Anton Reinhard
+# SPDX-License-Identifier: ISC
+#
+
 set(HAS_CUDA_CUB 0)
 if(CMAKE_CUDA_COMPILER)
     find_package(CUDAToolkit)

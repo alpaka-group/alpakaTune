@@ -1,3 +1,8 @@
+#
+# Copyright 2025 Tim Hanel
+# SPDX-License-Identifier: MPL-2.0
+#
+
 set(_alpakaTune_header_root "${CMAKE_CURRENT_SOURCE_DIR}/../include")
 file(GLOB_RECURSE _alpakaTune_headers RELATIVE "${_alpakaTune_header_root}" "${_alpakaTune_header_root}/*.hpp")
 

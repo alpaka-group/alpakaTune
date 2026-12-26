@@ -1,3 +1,8 @@
+#
+# Copyright 2025 Tim Hanel
+# SPDX-License-Identifier: MPL-2.0
+#
+
 add_executable(alpakaTune_budget_benchmark ${PROJECT_SOURCE_DIR}/docs/examples/benefit_budget/main.cpp)
 target_link_libraries(alpakaTune_budget_benchmark PRIVATE alpakaTune::alpakaTune)
 alpaka_finalize(alpakaTune_budget_benchmark)

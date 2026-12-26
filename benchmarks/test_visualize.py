@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+#
+# Copyright 2026 Tim Hanel
+# SPDX-License-Identifier: MPL-2.0
+#
 
 import json
 from pathlib import Path
