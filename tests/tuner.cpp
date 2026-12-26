@@ -861,7 +861,7 @@ auto main() -> int
         if(std::filesystem::exists(historyPath))
             return EXIT_FAILURE;
         auto const contexts = alpakaTune::detail::completeHistoryStore(historyPath)
-                                  ->stagedCaches(decltype(retiredBudgetTuner)::completeHistorySchemaVersion);
+                                  ->stagedCaches(alpakaTune::detail::completeHistorySchemaVersion);
         auto found = false;
         for(auto const& [fingerprint, cache] : contexts)
         {

@@ -115,11 +115,11 @@ namespace alpakaTune
     template<typename T_TunablesType, typename T_Context, typename T_MetricPolicy>
     class Tuner
     {
-    public:
         using Traits = detail::TunablesTraits<T_TunablesType>;
+
+    public:
         using Entries = typename Traits::EntriesType;
         static constexpr std::size_t dimensionCount = Traits::dimensionCount;
-        static constexpr int completeHistorySchemaVersion = detail::completeHistorySchemaVersion;
         static constexpr bool usesCustomMetric = detail::isCustomMetricToken<T_MetricPolicy>;
         static constexpr bool tunesFrameSpec
             = Traits::template has<detail::numFramesName> || Traits::template has<detail::frameExtentName>;
@@ -612,7 +612,7 @@ namespace alpakaTune
         {
             m_identity.bind(
                 detail::makeFingerprint<T_Spec, T_Bundle>(
-                    completeHistorySchemaVersion,
+                    detail::completeHistorySchemaVersion,
                     m_binding.name(),
                     metricKind(),
                     m_metricName,
