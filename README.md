@@ -134,7 +134,8 @@ integration are experimental; alpakaMetrics comes from a personal repository of 
 ## License
 
 alpakaTune is licensed under the [Mozilla Public License 2.0](LICENSE). Some example programs under `example/` are
-adapted from alpaka and keep their original ISC or Apache-2.0 license headers.
+adapted from alpaka and keep their original [ISC](LICENSES/ISC.txt) or [Apache-2.0](LICENSES/Apache-2.0.txt) license
+headers.
 
 ## Citation
 
